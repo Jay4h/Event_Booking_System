@@ -44,7 +44,9 @@ describe('Account menu', () => {
     visit('/events')
     await findEventsPage()
 
-    await openAccountMenu(user)
+    const menu = await openAccountMenu(user)
+    // Escape reaches the menu only once PrimeReact has moved focus into it after opening.
+    await waitFor(() => expect(menu).toHaveFocus())
     await user.keyboard('{Escape}')
 
     // The popup leaves after its short exit transition.

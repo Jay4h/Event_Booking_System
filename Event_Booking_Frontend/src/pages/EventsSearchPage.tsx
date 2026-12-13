@@ -175,6 +175,8 @@ export function EventsSearchPage() {
             )}
           </div>
           <div className="ml-auto flex items-center gap-2.5">
+            {/* Sorting reorders the results, so unlike the filters above it applies straight away. */}
+            <Select ariaLabel="Sort by" value={filters.sort} options={SORT_OPTIONS} onChange={(sort) => update({ sort: sort as SortOrder })} />
             <LayoutToggle value={filters.layout} onChange={(layout) => update({ layout }, { keepPage: true })} />
           </div>
         </div>
