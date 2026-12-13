@@ -5,24 +5,12 @@ import { authRouter } from "./routes/auth.routes.js";
 import { bookingRouter } from "./routes/booking.routes.js";
 import { eventRouter } from "./routes/event.routes.js";
 
-function isAllowedOrigin(origin: string, allowed: string[]): boolean {
-  const normalized = origin.replace(/\/+$/, "");
-  return allowed.some((pattern) => {
-    if (pattern === "*") return true;
-    if (pattern.includes("*")) {
-      const regex = new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^.]+")}$`);
-      return regex.test(normalized);
-    }
-    return normalized === pattern;
-  });
-}
-
 export function createApp() {
   const app = express();
 
   app.use((req, res, next) => {
     const origin = req.get("Origin");
-    if (origin && isAllowedOrigin(origin, env.allowedOrigins)) {
+    if (origin && env.allowedOrigins.includes(origin)) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.vary("Origin");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
