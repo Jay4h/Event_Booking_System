@@ -1,9 +1,18 @@
-import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState, type SetStateAction } from 'react'
+import { useLocation, useNavigate } from 'react-router'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { FormAlert } from '../components/ui/FormAlert'
+import { Icon } from '../components/ui/Icon'
+import { Modal } from '../components/ui/Modal'
+import { Select } from '../components/ui/Select'
+import { StatePanel } from '../components/ui/StatePanel'
 import { useAuth } from '../features/auth/useAuth'
-import { AddSeatsForm } from '../features/events/components/AddSeatsForm'
+import { AddSeatsDialog } from '../features/events/components/AddSeatsDialog'
 import { EventForm } from '../features/events/components/EventForm'
-import { EventList } from '../features/events/components/EventList'
+import { ManageEventsTable } from '../features/events/components/ManageEventsTable'
+import { categoriesOf } from '../features/events/eventFilters'
+import { eventKeys } from '../features/events/eventQueries'
 import { toEventFormValues } from '../features/events/eventForm'
 import { createEvent, deleteEvent, updateEvent } from '../features/events/eventsApi'
 import type { EventInput, EventItem } from '../features/events/types'
@@ -14,115 +23,180 @@ function bySoonest(a: EventItem, b: EventItem) {
   return a.startsAt.localeCompare(b.startsAt)
 }
 
-const SECONDARY_BUTTON =
-  'h-10 rounded-md border border-field-border bg-surface px-4 text-sm font-medium text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
-const DANGER_BUTTON =
-  'h-10 rounded-md border border-danger bg-surface px-4 text-sm font-medium text-danger hover:bg-danger-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+type DialogState =
+  | { kind: 'create' }
+  | { kind: 'edit'; event: EventItem }
+  | { kind: 'add-seats'; event: EventItem }
+  | { kind: 'delete'; event: EventItem }
+  | null
 
-/** Admin-only page (behind AdminGuard). The API still enforces admin access on every request. */
+/** Admin-only page behind AdminGuard (reference: Manage events). The API still enforces admin access on every request. */
 export function ManageEventsPage() {
   const { session } = useAuth()
   const token = session?.token ?? ''
-  const { events, setEvents, state } = useUpcomingEvents(session?.token)
-  const [editing, setEditing] = useState<EventItem | null>(null)
-  const [formKey, setFormKey] = useState(0)
+  const { events, setEvents, state, reload } = useUpcomingEvents(session?.token)
+  const queryClient = useQueryClient()
+
+  /** Applies a confirmed change to the table and marks every cached search page and event as stale. */
+  function changeEvents(update: SetStateAction<EventItem[]>) {
+    setEvents(update)
+    void queryClient.invalidateQueries({ queryKey: eventKeys.all })
+  }
+  const location = useLocation()
+  const navigate = useNavigate()
+  const openCreateOnArrival = Boolean((location.state as { openCreate?: boolean } | null)?.openCreate)
+  const [dialog, setDialog] = useState<DialogState>(openCreateOnArrival ? { kind: 'create' } : null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('')
+
+  // The header's Create event link opens the dialog once; clear that request from history.
+  useEffect(() => {
+    if (openCreateOnArrival) navigate(location.pathname, { replace: true, state: null })
+  }, [openCreateOnArrival, navigate, location.pathname])
+
+  const categories = useMemo(() => categoriesOf(events), [events])
+  const shown = useMemo(() => {
+    const text = query.trim().toLowerCase()
+    return events.filter(
+      (event) =>
+        (!text || event.name.toLowerCase().includes(text) || event.code.toLowerCase().includes(text)) &&
+        (!category || event.category.toLowerCase() === category.toLowerCase()),
+    )
+  }, [events, query, category])
+
+  const closeDialog = () => setDialog(null)
 
   async function handleCreate(input: EventInput) {
     const created = await createEvent(token, input)
-    setEvents((current) => [...current, created].sort(bySoonest))
-    setFormKey((key) => key + 1) // fresh, empty form
+    changeEvents((current) => [...current, created].sort(bySoonest))
+    closeDialog()
   }
 
-  async function handleUpdate(input: EventInput) {
-    if (!editing) return
-    const updated = await updateEvent(token, editing.id, input)
-    setEvents((current) => current.map((event) => (event.id === updated.id ? updated : event)).sort(bySoonest))
-    setEditing(null)
+  async function handleUpdate(id: string, input: EventInput) {
+    const updated = await updateEvent(token, id, input)
+    changeEvents((current) => current.map((event) => (event.id === updated.id ? updated : event)).sort(bySoonest))
+    closeDialog()
   }
 
   async function handleDelete(event: EventItem) {
-    if (deletingId) return
-    if (!window.confirm(`Delete "${event.name}"? This can't be undone.`)) return
-
     setActionError(null)
-    setDeletingId(event.id)
     try {
       await deleteEvent(token, event.id)
-      setEvents((current) => current.filter((item) => item.id !== event.id))
-      if (editing?.id === event.id) setEditing(null)
+      changeEvents((current) => current.filter((item) => item.id !== event.id))
     } catch (error) {
       setActionError(getErrorMessage(error))
-    } finally {
-      setDeletingId(null)
     }
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-ink">Manage events</h1>
-
-      <section aria-labelledby="event-form-heading" className="mt-8 rounded-lg border border-line bg-surface p-6">
-        <h2 id="event-form-heading" className="text-lg font-semibold text-ink">
-          {editing ? `Edit event: ${editing.name}` : 'Add an event'}
-        </h2>
-        <div className="mt-5">
-          {editing ? (
-            <EventForm
-              key={editing.id}
-              initialValues={toEventFormValues(editing)}
-              submitLabel="Save changes"
-              pendingLabel="Saving…"
-              onSubmit={handleUpdate}
-              onCancel={() => setEditing(null)}
-            />
-          ) : (
-            <EventForm key={`new-${formKey}`} submitLabel="Add event" pendingLabel="Adding…" onSubmit={handleCreate} />
-          )}
+    <main className="page-container flex flex-col gap-5 pt-8 pb-14">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl leading-tight font-bold tracking-[-0.015em] sm:text-[1.875rem]">Manage events</h1>
+          <p className="text-ink-secondary">Create, edit and remove events, or add seats. Admins only.</p>
         </div>
-      </section>
+        <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: 'create' })}>
+          <Icon name="plus" size={16} strokeWidth={2.25} />
+          Create event
+        </button>
+      </div>
 
-      <section aria-labelledby="manage-list-heading" className="mt-10">
-        <h2 id="manage-list-heading" className="text-lg font-semibold text-ink">
-          Upcoming events
-        </h2>
-        <div className="mt-4 space-y-4">
-          <FormAlert message={actionError} />
-          {state.status === 'loading' && <p className="text-ink-muted">Loading events…</p>}
-          {state.status === 'error' && <FormAlert message={state.message} />}
-          {state.status === 'ready' && (
-            <EventList
-              events={events}
-              label="Events to manage"
-              emptyMessage="No upcoming events. Add one above."
-              renderActions={(event) => (
-                <div className="flex flex-col gap-3">
-                  <div className="flex gap-2">
-                    <button type="button" aria-label={`Edit ${event.name}`} className={SECONDARY_BUTTON} onClick={() => setEditing(event)}>
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${event.name}`}
-                      aria-busy={deletingId === event.id}
-                      className={DANGER_BUTTON}
-                      onClick={() => void handleDelete(event)}
-                    >
-                      {deletingId === event.id ? 'Deleting…' : 'Delete'}
-                    </button>
-                  </div>
-                  <AddSeatsForm
-                    event={event}
-                    token={token}
-                    onAdded={(updated) => setEvents((current) => current.map((item) => (item.id === updated.id ? updated : item)))}
-                  />
-                </div>
-              )}
-            />
-          )}
+      <div className="flex flex-wrap gap-2.5">
+        <div className="relative min-w-0 flex-[0_1_340px]">
+          <Icon name="search" size={18} className="pointer-events-none absolute top-[11px] left-3 text-ink-muted" />
+          <input
+            type="search"
+            aria-label="Filter by name or code"
+            placeholder="Filter by name or code"
+            value={query}
+            onChange={(changeEvent) => setQuery(changeEvent.target.value)}
+            className="input h-10 pl-[38px] text-sm"
+          />
         </div>
-      </section>
+        <Select
+          ariaLabel="Category"
+          value={category}
+          options={[{ value: '', label: 'All categories' }, ...categories.map((item) => ({ value: item, label: item }))]}
+          onChange={setCategory}
+        />
+      </div>
+
+      <FormAlert message={actionError} />
+
+      {state.status === 'loading' && (
+        <section aria-label="Loading events" aria-busy="true" className="flex flex-col gap-2">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="h-[60px] animate-pulse rounded-lg bg-skeleton motion-reduce:animate-none" />
+          ))}
+        </section>
+      )}
+      {state.status === 'error' && (
+        <StatePanel
+          tone="error"
+          icon="alert"
+          title="We couldn’t load events"
+          message="Check your connection and try again."
+          action={
+            <button type="button" className="btn btn-primary" onClick={reload}>
+              Try again
+            </button>
+          }
+        />
+      )}
+      {state.status === 'ready' && events.length === 0 && (
+        <StatePanel icon="calendar" title="No upcoming events" message="Create an event to open it for booking." />
+      )}
+      {state.status === 'ready' && events.length > 0 && shown.length === 0 && (
+        <StatePanel icon="search" title="No events match" message="Try another name, code or category." />
+      )}
+      {state.status === 'ready' && shown.length > 0 && (
+        <ManageEventsTable
+          events={shown}
+          onEdit={(event) => setDialog({ kind: 'edit', event })}
+          onAddSeats={(event) => setDialog({ kind: 'add-seats', event })}
+          onDelete={(event) => setDialog({ kind: 'delete', event })}
+        />
+      )}
+
+      {dialog?.kind === 'create' && (
+        <Modal title="Create event" onClose={closeDialog} size="lg">
+          <EventForm submitLabel="Create event" pendingLabel="Creating…" onSubmit={handleCreate} onCancel={closeDialog} />
+        </Modal>
+      )}
+      {dialog?.kind === 'edit' && (
+        <Modal title="Edit event" onClose={closeDialog} size="lg">
+          <EventForm
+            initialValues={toEventFormValues(dialog.event)}
+            submitLabel="Save changes"
+            pendingLabel="Saving…"
+            onSubmit={(input) => handleUpdate(dialog.event.id, input)}
+            onCancel={closeDialog}
+          />
+        </Modal>
+      )}
+      {dialog?.kind === 'add-seats' && (
+        <AddSeatsDialog
+          event={dialog.event}
+          token={token}
+          onClose={closeDialog}
+          onAdded={(updated) => {
+            changeEvents((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+            closeDialog()
+          }}
+        />
+      )}
+      {dialog?.kind === 'delete' && (
+        <ConfirmDialog
+          title={`Delete “${dialog.event.name}”?`}
+          description="The event is removed from the listing. This can’t be undone."
+          cancelLabel="Keep event"
+          confirmLabel="Delete event"
+          pendingLabel="Deleting…"
+          onConfirm={() => handleDelete(dialog.event)}
+          onClose={closeDialog}
+        />
+      )}
     </main>
   )
 }

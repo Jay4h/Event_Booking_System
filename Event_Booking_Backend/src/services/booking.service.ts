@@ -24,11 +24,29 @@ function roundMoney(amount: number): number {
   return Math.round(amount * 100) / 100;
 }
 
+/** Recovers ticket count for legacy records that may lack a stored `tickets` field. */
+export function resolveTicketCount(booking: Pick<BookingDocument, "tickets" | "unitPrice" | "totalPrice">): number {
+  if (typeof booking.tickets === "number" && Number.isFinite(booking.tickets) && booking.tickets >= 1) {
+    return booking.tickets;
+  }
+  if (
+    typeof booking.unitPrice === "number" &&
+    Number.isFinite(booking.unitPrice) &&
+    booking.unitPrice > 0 &&
+    typeof booking.totalPrice === "number" &&
+    Number.isFinite(booking.totalPrice) &&
+    booking.totalPrice >= 0
+  ) {
+    return Math.max(1, Math.round(booking.totalPrice / booking.unitPrice));
+  }
+  return 1;
+}
+
 export function toPublicBooking(booking: BookingDocument): PublicBooking {
   return {
     id: booking.id,
     userId: booking.userId.toString(),
-    tickets: booking.tickets,
+    tickets: resolveTicketCount(booking),
     unitPrice: booking.unitPrice,
     totalPrice: booking.totalPrice,
     status: booking.status,
@@ -41,6 +59,7 @@ export function toPublicBooking(booking: BookingDocument): PublicBooking {
       venue: booking.event.venue,
       category: booking.event.category,
       startsAt: booking.event.startsAt.toISOString(),
+      image: booking.event.image ?? null,
     },
   };
 }
@@ -93,6 +112,7 @@ export async function bookTickets(
         venue: event.venue,
         category: event.category,
         startsAt: event.startsAt,
+        image: event.image ?? null,
       },
     });
     return { booking: toPublicBooking(booking), seatsAvailable: event.seatsAvailable };
@@ -130,12 +150,29 @@ export async function cancelBooking(userId: string, bookingId: string, now: Date
   );
   if (!cancelled) throw HttpError.conflict(BOOKING_ERRORS.alreadyCancelled); // another request won the race
 
-  const updatedEvent = await Event.findByIdAndUpdate(booking.eventId, { $inc: { seatsAvailable: booking.tickets } }, { new: true });
+  const updatedEvent = await Event.findByIdAndUpdate(
+    booking.eventId,
+    { $inc: { seatsAvailable: resolveTicketCount(booking) } },
+    { new: true },
+  );
   return { booking: toPublicBooking(cancelled), seatsAvailable: updatedEvent?.seatsAvailable ?? null };
 }
 
-/** The user's own bookings (confirmed and cancelled), newest first. */
+/** The user's own bookings (confirmed and cancelled), newest first, with live event images. */
 export async function listBookingsForUser(userId: string): Promise<PublicBooking[]> {
   const bookings = await Booking.find({ userId }).sort({ bookedAt: -1, _id: -1 });
-  return bookings.map(toPublicBooking);
+  if (bookings.length === 0) return [];
+
+  const eventIds = [...new Set(bookings.map((booking) => booking.eventId.toString()))];
+  const liveEvents = await Event.find({ _id: { $in: eventIds } }).select("image");
+  const imageByEventId = new Map(liveEvents.map((event) => [event.id, event.image ?? null]));
+
+  return bookings.map((booking) => {
+    const publicBooking = toPublicBooking(booking);
+    const liveImage = imageByEventId.get(booking.eventId.toString());
+    if (liveImage !== undefined) {
+      publicBooking.event.image = liveImage;
+    }
+    return publicBooking;
+  });
 }

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { book } from "../controllers/booking.controller.js";
-import { addSeats, create, list, remove, search, update } from "../controllers/event.controller.js";
+import { addSeats, create, list, remove, search, show, update } from "../controllers/event.controller.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 
@@ -12,6 +12,7 @@ eventRouter.use(requireAuth);
 eventRouter.get("/", list);
 // Registered before "/:id" routes so "search" is never read as an id.
 eventRouter.get("/search", search);
+eventRouter.get("/:id", show);
 
 // Any signed-in user can book tickets.
 eventRouter.post("/:id/book", book);

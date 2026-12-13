@@ -1,5 +1,5 @@
 import { ApiError, apiRequest } from '../../lib/apiClient'
-import type { EventInput, EventItem } from './types'
+import type { EventInput, EventItem, EventPage, EventSearchQuery } from './types'
 
 const UNEXPECTED_RESPONSE = 'Unexpected response from the server. Try again.'
 const pendingEventRequests = new Map<string, Promise<EventItem[]>>()
@@ -15,7 +15,8 @@ function isEventItem(value: unknown): value is EventItem {
     typeof event.category === 'string' &&
     typeof event.startsAt === 'string' &&
     typeof event.price === 'number' &&
-    typeof event.seatsAvailable === 'number'
+    typeof event.seatsAvailable === 'number' &&
+    (event.image === undefined || event.image === null || typeof event.image === 'string')
   )
 }
 
@@ -43,6 +44,34 @@ export async function fetchUpcomingEvents(token: string): Promise<EventItem[]> {
   void request.then(clearPendingRequest, clearPendingRequest)
 
   return request
+}
+
+function isEventPage(value: unknown): value is EventPage {
+  if (typeof value !== 'object' || value === null) return false
+  const page = value as Record<string, unknown>
+  return (
+    Array.isArray(page.events) &&
+    page.events.every(isEventItem) &&
+    [page.total, page.page, page.limit, page.totalPages].every((field) => typeof field === 'number') &&
+    Array.isArray(page.categories) &&
+    page.categories.every((category) => typeof category === 'string')
+  )
+}
+
+/** One page of upcoming events matching the query: GET /api/events/search with page and limit. */
+export async function fetchEventPage(token: string, query: EventSearchQuery, signal?: AbortSignal): Promise<EventPage> {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  const data = await apiRequest('GET', `/api/events/search?${params}`, { token, signal })
+  if (!isEventPage(data)) throw new ApiError(502, UNEXPECTED_RESPONSE)
+  return data
+}
+
+/** A single event by id: GET /api/events/:id. Throws ApiError 404 when it does not exist. */
+export async function fetchEvent(token: string, id: string, signal?: AbortSignal): Promise<EventItem> {
+  return readEvent(await apiRequest('GET', `/api/events/${encodeURIComponent(id)}`, { token, signal }))
 }
 
 /** Admin only. */

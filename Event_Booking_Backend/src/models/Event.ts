@@ -11,6 +11,7 @@ const eventSchema = new Schema(
     startsAt: { type: Date, required: true, index: true },
     price: { type: Number, required: true, min: 0 },
     seatsAvailable: { type: Number, required: true, min: 0 },
+    image: { type: String, trim: true, default: null },
   },
   { timestamps: true },
 );

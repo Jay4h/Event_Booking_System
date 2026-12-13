@@ -1,46 +1,85 @@
-import type { ReactNode } from 'react'
+import { MapMarker } from '@primeicons/react/map-marker'
+import { Button } from '@primereact/ui/button'
+import type { MouseEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { categoryIcon } from '../../../components/ui/categoryIcon'
+import { MediaPlaceholder } from '../../../components/ui/StatePanel'
+import { formatEventWhen, formatMoney, seatsLabel } from '../../../lib/format'
+import { eventPath } from '../../../routes/paths'
+import type { ResultsLayout } from '../eventFilters'
 import type { EventItem } from '../types'
-
-const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
-function formatPrice(price: number): string {
-  return price === 0 ? 'Free' : price.toLocaleString(undefined, { maximumFractionDigits: 2 })
-}
 
 interface EventCardProps {
   event: EventItem
-  /** Extra controls, such as admin actions. */
-  actions?: ReactNode
+  /** Omit to show the card without a Book button (e.g. the landing page's featured row). */
+  onBook?: (event: EventItem) => void
+  layout?: ResultsLayout
 }
 
-export function EventCard({ event, actions }: EventCardProps) {
+/**
+ * Event card. A click anywhere on it opens the event page; keyboard and screen-reader users get
+ * the same through the title link. The Book button books instead of navigating.
+ */
+export function EventCard({ event, onBook, layout = 'grid' }: EventCardProps) {
+  const navigate = useNavigate()
+  const soldOut = event.seatsAvailable === 0
+  const isList = layout === 'list'
+
+  function openEvent(clickEvent: MouseEvent<HTMLElement>) {
+    // Links and buttons inside the card do their own thing.
+    if ((clickEvent.target as HTMLElement).closest('a, button')) return
+    navigate(eventPath(event.id))
+  }
+
   return (
-    <article className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-5 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{event.category}</p>
-        <h3 className="mt-1 text-lg font-semibold text-ink">{event.name}</h3>
-        <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm text-ink-muted sm:grid-cols-2">
-          <div>
-            <dt className="sr-only">When</dt>
-            <dd>
-              <time dateTime={event.startsAt}>{dateFormatter.format(new Date(event.startsAt))}</time>
-            </dd>
-          </div>
-          <div>
-            <dt className="sr-only">Venue</dt>
-            <dd>{event.venue}</dd>
-          </div>
-          <div>
-            <dt className="sr-only">Price</dt>
-            <dd>Price: {formatPrice(event.price)}</dd>
-          </div>
-          <div>
-            <dt className="sr-only">Seats available</dt>
-            <dd>{event.seatsAvailable} seats left</dd>
-          </div>
-        </dl>
+    <article
+      onClick={openEvent}
+      className={`event-card card flex h-full cursor-pointer overflow-hidden ${isList ? 'flex-col sm:flex-row' : 'flex-col'}`}
+    >
+      <div
+        className={`event-media relative shrink-0 overflow-hidden bg-media ${
+          isList ? 'aspect-video sm:aspect-auto sm:w-56' : layout === 'compact' ? 'aspect-[2/1]' : 'aspect-video'
+        }`}
+      >
+        {event.image ? (
+          <img src={event.image} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <MediaPlaceholder icon={categoryIcon(event.category)} className="absolute inset-0" />
+        )}
+        {soldOut && <span className="badge badge-sold-out absolute top-3 left-3 px-2.5 py-0.5">Sold out</span>}
       </div>
-      {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
+      <div className={`flex flex-1 flex-col gap-1.5 ${layout === 'compact' ? 'px-3 pt-2.5 pb-3' : 'px-4 pt-3.5 pb-4'}`}>
+        <p className="text-[13px] font-semibold text-brand">{formatEventWhen(event.startsAt)}</p>
+        <h3 className={`line-clamp-2 leading-snug font-semibold ${layout === 'compact' ? 'text-sm' : 'text-base'}`}>
+          <Link to={eventPath(event.id)} className="text-ink no-underline hover:text-brand-hover">
+            {event.name}
+          </Link>
+        </h3>
+        <p className="flex items-center gap-1.5 text-[13px] text-ink-secondary">
+          <MapMarker aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">{event.venue}</span>
+        </p>
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
+          <div className="flex flex-col">
+            {event.price === 0 ? (
+              <span className="badge badge-free self-start">FREE</span>
+            ) : (
+              <span className={`text-[15px] font-bold ${soldOut ? 'text-ink-muted' : ''}`}>{formatMoney(event.price)}</span>
+            )}
+            <span className="text-xs text-ink-secondary">{soldOut ? 'No seats left' : `${seatsLabel(event.seatsAvailable)} left`}</span>
+          </div>
+          {onBook &&
+            (soldOut ? (
+              <Button type="button" size="small" severity="secondary" disabled>
+                Sold out
+              </Button>
+            ) : (
+              <Button type="button" size="small" aria-label={`Book ${event.name}`} onClick={() => onBook(event)}>
+                Book
+              </Button>
+            ))}
+        </div>
+      </div>
     </article>
   )
 }

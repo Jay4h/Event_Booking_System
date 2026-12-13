@@ -8,6 +8,7 @@ export interface EventItem {
   startsAt: string
   price: number
   seatsAvailable: number
+  image?: string | null
 }
 
 /** What an admin sends to create or update an event. */
@@ -23,4 +24,29 @@ export interface EventFormValues {
   startsAt: string
   price: string
   seatsAvailable: string
+  image: string
+}
+
+/** Server-side search query for GET /api/events/search (paged). */
+export interface EventSearchQuery {
+  q?: string
+  category?: string
+  /** ISO date-times: local start and end of the picked days. */
+  from?: string
+  to?: string
+  minPrice?: number
+  maxPrice?: number
+  sort: 'date' | 'price-asc' | 'price-desc'
+  page: number
+  limit: number
+}
+
+/** One page of search results, plus the categories of every upcoming event. */
+export interface EventPage {
+  events: EventItem[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+  categories: string[]
 }

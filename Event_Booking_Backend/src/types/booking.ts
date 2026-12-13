@@ -17,6 +17,7 @@ export interface PublicBooking {
     venue: string;
     category: string;
     startsAt: string;
+    image: string | null;
   };
 }
 

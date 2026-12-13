@@ -4,7 +4,8 @@ export type BookingStatus = 'confirmed' | 'cancelled'
 export interface BookingItem {
   id: string
   userId: string
-  tickets: number
+  /** Number of tickets, or null if omitted on a legacy free-event record. */
+  tickets: number | null
   /** Ticket price at the time of booking. */
   unitPrice: number
   totalPrice: number
@@ -19,6 +20,7 @@ export interface BookingItem {
     venue: string
     category: string
     startsAt: string
+    image?: string | null
   }
 }
 

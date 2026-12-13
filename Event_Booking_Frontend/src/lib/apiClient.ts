@@ -39,13 +39,15 @@ interface RequestOptions {
   body?: unknown
   /** Bearer token for protected endpoints. */
   token?: string
+  /** Cancels the request (React Query aborts pages nobody is waiting for any more). */
+  signal?: AbortSignal
 }
 
 /**
  * Calls the backend and returns the parsed JSON body (null for empty responses such as 204).
  * @throws ApiError for network failures (status 0) and non-2xx responses.
  */
-export async function apiRequest(method: string, path: string, { body, token }: RequestOptions = {}): Promise<unknown> {
+export async function apiRequest(method: string, path: string, { body, token, signal }: RequestOptions = {}): Promise<unknown> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
@@ -56,8 +58,11 @@ export async function apiRequest(method: string, path: string, { body, token }: 
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     })
-  } catch {
+  } catch (error) {
+    // A cancelled request is not a network failure: let the caller (React Query) see the abort.
+    if (signal?.aborted) throw error
     throw new ApiError(0, NETWORK_ERROR)
   }
 

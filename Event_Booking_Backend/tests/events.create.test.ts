@@ -29,7 +29,7 @@ describe("POST /api/events", () => {
       .send(validEvent);
 
     expect(res.status).toBe(201);
-    expect(res.body.event).toEqual({ id: expect.any(String), ...validEvent });
+    expect(res.body.event).toEqual({ id: expect.any(String), ...validEvent, image: null });
 
     const events = await mongoose.connection.db!.collection("events").find().toArray();
     expect(events).toHaveLength(1);
@@ -180,5 +180,28 @@ describe("POST /api/events", () => {
     expect(typeof res.body.error).toBe("string");
     expect(res.body.event).toBeUndefined();
     expect(await eventCount()).toBe(0);
+  });
+
+  it("stores an event image (URL or data URL) when provided and rejects invalid image values", async () => {
+    const app = createApp();
+    const adminToken = await loginAs(app, "admin");
+    const dataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+    const okRes = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ ...validEvent, image: dataUrl });
+    expect(okRes.status).toBe(201);
+    expect(okRes.body.event.image).toBe(dataUrl);
+
+    const stored = await mongoose.connection.db!.collection("events").findOne({ code: validEvent.code });
+    expect(stored?.image).toBe(dataUrl);
+
+    const badRes = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ ...validEvent, code: "BAD-IMG", image: "not-a-valid-image" });
+    expect(badRes.status).toBe(400);
+    expect(badRes.body.error).toMatch(/image/i);
   });
 });

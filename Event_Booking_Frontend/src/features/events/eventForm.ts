@@ -9,6 +9,7 @@ export const EMPTY_EVENT_FORM: EventFormValues = {
   startsAt: '',
   price: '',
   seatsAvailable: '',
+  image: '',
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -41,6 +42,7 @@ export function toEventFormValues(event: EventItem): EventFormValues {
     startsAt: toLocalDateTimeInput(event.startsAt),
     price: String(event.price),
     seatsAvailable: String(event.seatsAvailable),
+    image: event.image ?? '',
   }
 }
 
@@ -80,11 +82,17 @@ export function validateEventForm(values: EventFormValues, now: Date = new Date(
     errors.seatsAvailable = 'Enter a whole number of seats, 0 or more'
   }
 
+  const image = values.image.trim()
+  if (image !== '' && !/^https?:\/\/\S+$/i.test(image) && !/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/i.test(image)) {
+    errors.image = 'Upload an image file or enter a valid http(s) image URL'
+  }
+
   return errors
 }
 
 /** Converts valid form values to the API payload. Call only after validateEventForm passes. */
 export function toEventInput(values: EventFormValues): EventInput {
+  const image = values.image.trim()
   return {
     code: values.code.trim(),
     name: values.name.trim(),
@@ -93,5 +101,6 @@ export function toEventInput(values: EventFormValues): EventInput {
     startsAt: new Date(values.startsAt).toISOString(),
     price: Number(values.price),
     seatsAvailable: Number(values.seatsAvailable),
+    ...(image ? { image } : { image: null }),
   }
 }

@@ -45,6 +45,31 @@ function requiredSeats(value: unknown): number {
   return value;
 }
 
+const MAX_IMAGE_LENGTH = 4 * 1024 * 1024;
+const DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i;
+
+function optionalImage(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") {
+    throw HttpError.badRequest("image must be a valid image URL or uploaded image");
+  }
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  if (trimmed.length > MAX_IMAGE_LENGTH) {
+    throw HttpError.badRequest("image is too large (max 3 MB)");
+  }
+  if (DATA_IMAGE_RE.test(trimmed)) return trimmed;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      return trimmed;
+    }
+  } catch {
+    // Fall through to error.
+  }
+  throw HttpError.badRequest("image must be a valid http(s) URL or uploaded image");
+}
+
 /**
  * Validates and normalizes an event sent by an admin. Only known fields are read,
  * so anything else in the body is ignored.
@@ -63,5 +88,6 @@ export function parseEventInput(body: unknown, now: Date = new Date()): EventInp
     startsAt: requiredFutureDate(input.startsAt, now),
     price: requiredPrice(input.price),
     seatsAvailable: requiredSeats(input.seatsAvailable),
+    image: optionalImage(input.image),
   };
 }

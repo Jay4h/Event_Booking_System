@@ -11,6 +11,7 @@ const eventSnapshotSchema = new Schema(
     venue: { type: String, required: true },
     category: { type: String, required: true },
     startsAt: { type: Date, required: true },
+    image: { type: String, default: null },
   },
   { _id: false },
 );

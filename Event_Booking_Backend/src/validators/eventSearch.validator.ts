@@ -1,7 +1,10 @@
 import { HttpError } from "../errors/HttpError.js";
+import { EVENT_SORTS, type EventSort, type Pagination } from "../types/event.js";
 
 /** Search filters after validation. Every field is optional. */
 export interface EventSearchFilters {
+  /** Free text matched against the name or the venue. */
+  q?: string;
   name?: string;
   venue?: string;
   category?: string;
@@ -10,6 +13,19 @@ export interface EventSearchFilters {
   minPrice?: number;
   maxPrice?: number;
 }
+
+/** A validated search request: what to match, how to order it, and optionally which page. */
+export interface EventSearchRequest {
+  filters: EventSearchFilters;
+  sort: EventSort;
+  /** Absent when neither page nor limit was given: every match is returned. */
+  pagination?: Pagination;
+}
+
+export const DEFAULT_PAGE_SIZE = 12;
+export const MAX_PAGE_SIZE = 50;
+/** Keeps (page - 1) * limit far inside what MongoDB's skip accepts. */
+export const MAX_PAGE = 10_000;
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -50,14 +66,47 @@ function optionalPrice(query: Record<string, unknown>, key: "minPrice" | "maxPri
   return price;
 }
 
+/** Parses a whole number within [min, max]; undefined when absent or blank. */
+function optionalInteger(query: Record<string, unknown>, key: string, min: number, max?: number): number | undefined {
+  const text = optionalText(query, key);
+  if (text === undefined) return undefined;
+
+  const value = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(value) || value < min || (max !== undefined && value > max)) {
+    throw HttpError.badRequest(
+      max === undefined ? `${key} must be a whole number of ${min} or more` : `${key} must be a whole number from ${min} to ${max}`,
+    );
+  }
+  return value;
+}
+
+function parseSort(query: Record<string, unknown>): EventSort {
+  const text = optionalText(query, "sort");
+  if (text === undefined) return "date";
+  if (!(EVENT_SORTS as readonly string[]).includes(text)) {
+    throw HttpError.badRequest(`sort must be one of: ${EVENT_SORTS.join(", ")}`);
+  }
+  return text as EventSort;
+}
+
+/** Pagination applies only when page or limit is given; the other then takes its default. */
+function parsePagination(query: Record<string, unknown>): Pagination | undefined {
+  const page = optionalInteger(query, "page", 1, MAX_PAGE);
+  const limit = optionalInteger(query, "limit", 1, MAX_PAGE_SIZE);
+  if (page === undefined && limit === undefined) return undefined;
+  return { page: page ?? 1, limit: limit ?? DEFAULT_PAGE_SIZE };
+}
+
 /**
- * Validates search query parameters.
- * @throws HttpError 400 for unparseable dates or prices, or a range whose start is after its end.
+ * Validates search query parameters: filters, sort order and optional pagination.
+ * @throws HttpError 400 for unparseable dates, prices, page or limit, an unknown sort,
+ * a repeated parameter, or a range whose start is after its end.
  */
-export function parseEventSearch(query: unknown): EventSearchFilters {
+export function parseEventSearch(query: unknown): EventSearchRequest {
   const input = typeof query === "object" && query !== null ? (query as Record<string, unknown>) : {};
 
   const filters: EventSearchFilters = {
+    q: optionalText(input, "q"),
     name: optionalText(input, "name"),
     venue: optionalText(input, "venue"),
     category: optionalText(input, "category"),
@@ -73,5 +122,5 @@ export function parseEventSearch(query: unknown): EventSearchFilters {
   if (filters.minPrice !== undefined && filters.maxPrice !== undefined && filters.minPrice > filters.maxPrice) {
     throw HttpError.badRequest("minPrice must be less than or equal to maxPrice");
   }
-  return filters;
+  return { filters, sort: parseSort(input), pagination: parsePagination(input) };
 }

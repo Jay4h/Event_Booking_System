@@ -4,7 +4,7 @@ import App from '../App'
 import { fakeJwt } from '../test/fakeJwt'
 
 const SESSION_STORAGE_KEY = 'eventBooking.session'
-const PROTECTED_PATH = '/dashboard'
+const PROTECTED_PATH = '/'
 
 const storedUser = { id: '64b7f0c2a1b2c3d4e5f60718', name: 'Asha Patel', email: 'asha@example.com', role: 'user' }
 
@@ -20,7 +20,7 @@ function visit(path: string) {
 async function expectRedirectedToLogin() {
   expect(await screen.findByRole('heading', { name: /log in/i })).toBeInTheDocument()
   expect(window.location.pathname).toBe('/login')
-  expect(screen.queryByRole('heading', { name: /dashboard/i })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: /find something happening/i })).not.toBeInTheDocument()
 }
 
 describe('AuthGuard', () => {
@@ -35,7 +35,7 @@ describe('AuthGuard', () => {
 
     visit(PROTECTED_PATH)
 
-    expect(await screen.findByRole('heading', { name: /dashboard/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /find something happening/i })).toBeInTheDocument()
     expect(window.location.pathname).toBe(PROTECTED_PATH)
   })
 

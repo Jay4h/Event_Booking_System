@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { FormAlert } from '../../../components/ui/FormAlert'
-import { TextField } from '../../../components/ui/TextField'
+import { PasswordField, TextField } from '../../../components/ui/TextField'
 import { useSingleFlight } from '../../../hooks/useSingleFlight'
 import { getErrorMessage } from '../../../lib/apiClient'
 import { login, type LoginCredentials } from '../authApi'
@@ -57,7 +57,7 @@ export function LoginForm({ onSuccess, initialEmail = '' }: LoginFormProps) {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-5">
+    <form noValidate onSubmit={handleSubmit} aria-busy={isPending} className="flex flex-col gap-4">
       <FormAlert message={formError} />
       <TextField
         ref={inputRefs.email}
@@ -69,21 +69,16 @@ export function LoginForm({ onSuccess, initialEmail = '' }: LoginFormProps) {
         error={errors.email}
         onChange={(event) => updateField('email', event.target.value)}
       />
-      <TextField
+      <PasswordField
         ref={inputRefs.password}
         label="Password"
-        type="password"
         name="password"
         autoComplete="current-password"
         value={values.password}
         error={errors.password}
         onChange={(event) => updateField('password', event.target.value)}
       />
-      <button
-        type="submit"
-        aria-busy={isPending}
-        className="h-11 w-full rounded-md bg-primary px-4 font-medium text-on-primary hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-busy:cursor-progress"
-      >
+      <button type="submit" aria-busy={isPending} className="btn btn-primary mt-1 w-full">
         {isPending ? 'Logging in…' : 'Log in'}
       </button>
     </form>

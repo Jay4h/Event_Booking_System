@@ -11,7 +11,3 @@ export function ticketCountError(text: string, seatsAvailable: number): string |
   if (count > seatsAvailable) return `Only ${seatsAvailable} seats left. Choose ${seatsAvailable} or fewer`
   return undefined
 }
-
-export function ticketsLabel(count: number): string {
-  return `${count} ${count === 1 ? 'ticket' : 'tickets'}`
-}

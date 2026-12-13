@@ -54,6 +54,7 @@ describe("GET /api/events", () => {
       startsAt: "2030-06-15T19:30:00.000Z",
       price: 250,
       seatsAvailable: 100,
+      image: null,
     });
   });
 

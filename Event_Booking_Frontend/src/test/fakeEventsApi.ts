@@ -9,6 +9,7 @@ export interface ApiEvent {
   startsAt: string
   price: number
   seatsAvailable: number
+  image?: string | null
 }
 
 export interface ApiBooking {
@@ -26,6 +27,8 @@ export interface ApiBooking {
 interface RecordedRequest {
   method: string
   path: string
+  /** Query string parameters, e.g. page and limit on /api/events/search. */
+  params: URLSearchParams
   headers: Headers
   body: unknown
 }
@@ -34,6 +37,50 @@ interface Override {
   method: string
   path?: string
   respond: (request: RecordedRequest) => Promise<Response>
+}
+
+/** Mirrors GET /api/events/search on the backend: filters, sort, optional paging, and categories. */
+function searchEvents(events: ApiEvent[], params: URLSearchParams) {
+  const now = Date.now()
+  const text = (key: string) => params.get(key)?.trim().toLowerCase() ?? ''
+  const q = text('q')
+  const category = text('category')
+  const from = params.get('from') ? new Date(params.get('from')!).getTime() : undefined
+  const to = params.get('to') ? new Date(params.get('to')!).getTime() : undefined
+  const minPrice = params.get('minPrice') !== null ? Number(params.get('minPrice')) : undefined
+  const maxPrice = params.get('maxPrice') !== null ? Number(params.get('maxPrice')) : undefined
+  const upcoming = events.filter((event) => new Date(event.startsAt).getTime() > now)
+
+  const matches = upcoming.filter((event) => {
+    const startsAt = new Date(event.startsAt).getTime()
+    if (q && !event.name.toLowerCase().includes(q) && !event.venue.toLowerCase().includes(q)) return false
+    if (category && event.category.toLowerCase() !== category) return false
+    if (from !== undefined && startsAt < from) return false
+    if (to !== undefined && startsAt > to) return false
+    if (minPrice !== undefined && event.price < minPrice) return false
+    if (maxPrice !== undefined && event.price > maxPrice) return false
+    return true
+  })
+  const sort = params.get('sort') ?? 'date'
+  const byDate = (a: ApiEvent, b: ApiEvent) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id)
+  matches.sort((a, b) => (sort === 'price-asc' ? a.price - b.price : sort === 'price-desc' ? b.price - a.price : 0) || byDate(a, b))
+
+  const seen = new Map<string, string>()
+  for (const event of upcoming) if (!seen.has(event.category.toLowerCase())) seen.set(event.category.toLowerCase(), event.category)
+  const categories = [...seen.values()].sort((a, b) => a.localeCompare(b))
+
+  if (!params.has('page') && !params.has('limit')) return { events: matches, total: matches.length, categories }
+  const page = Number(params.get('page') ?? 1)
+  const limit = Number(params.get('limit') ?? 12)
+  const start = (page - 1) * limit
+  return {
+    events: matches.slice(start, start + limit),
+    total: matches.length,
+    page,
+    limit,
+    totalPages: Math.max(1, Math.ceil(matches.length / limit)),
+    categories,
+  }
 }
 
 function jsonResponse(status: number, body?: unknown): Response {
@@ -56,7 +103,8 @@ export function installFakeEventsApi(initialEvents: ApiEvent[], initialBookings:
   const overrides: Override[] = []
 
   /** What the real backend would do for this request. */
-  function defaultResponse({ method, path, body }: RecordedRequest): Response {
+  function defaultResponse({ method, path, params, body }: RecordedRequest): Response {
+    if (method === 'GET' && path === '/api/events/search') return jsonResponse(200, searchEvents(events, params))
     if (method === 'POST' && path === '/api/auth/logout') return jsonResponse(204)
     if (method === 'GET' && path === '/api/bookings/me') return jsonResponse(200, { bookings })
 
@@ -107,6 +155,10 @@ export function installFakeEventsApi(initialEvents: ApiEvent[], initialBookings:
     if (!match) return jsonResponse(404, { error: 'Not found' })
     const id = match[1]
 
+    if (method === 'GET' && id) {
+      const event = events.find((item) => item.id === id)
+      return event ? jsonResponse(200, { event }) : jsonResponse(404, { error: 'Event not found' })
+    }
     if (method === 'GET' && !id) {
       const upcoming = [...events].sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       return jsonResponse(200, { events: upcoming })
@@ -132,7 +184,7 @@ export function installFakeEventsApi(initialEvents: ApiEvent[], initialBookings:
     const url = new URL(String(input), 'http://localhost')
     const method = (init?.method ?? 'GET').toUpperCase()
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
-    const request: RecordedRequest = { method, path: url.pathname, headers: new Headers(init?.headers), body }
+    const request: RecordedRequest = { method, path: url.pathname, params: url.searchParams, headers: new Headers(init?.headers), body }
     requests.push(request)
 
     const overrideIndex = overrides.findIndex(

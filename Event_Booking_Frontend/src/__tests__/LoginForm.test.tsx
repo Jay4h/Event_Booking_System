@@ -38,7 +38,7 @@ describe('Login form requests', () => {
     openLoginPage()
 
     await user.type(screen.getByLabelText(/email/i), credentials.email)
-    await user.type(screen.getByLabelText(/password/i), credentials.password)
+    await user.type(screen.getByLabelText(/^password$/i), credentials.password)
     await user.click(screen.getByRole('button', { name: /log in/i }))
 
     await waitFor(() => expect(loginRequests()).toHaveLength(1))
@@ -63,14 +63,15 @@ describe('Login form requests', () => {
     openLoginPage()
 
     if (email) await user.type(screen.getByLabelText(/email/i), email)
-    if (password) await user.type(screen.getByLabelText(/password/i), password)
+    if (password) await user.type(screen.getByLabelText(/^password$/i), password)
     await user.click(screen.getByRole('button', { name: /log in/i }))
 
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(loginRequests()).toHaveLength(0)
 
     for (const field of ['email', 'password']) {
-      const input = screen.getByLabelText(new RegExp(field, 'i'))
+      // Exact labels: the show-password button is also named after the password.
+      const input = screen.getByLabelText(new RegExp(`^(full )?${field}$`, 'i'))
       if (invalid.includes(field)) {
         // The error is tied to its field so screen readers announce it.
         expect(input).toHaveAttribute('aria-invalid', 'true')
@@ -98,7 +99,7 @@ describe('Login form requests', () => {
     const user = userEvent.setup()
     openLoginPage()
     await user.type(screen.getByLabelText(/email/i), credentials.email)
-    await user.type(screen.getByLabelText(/password/i), credentials.password)
+    await user.type(screen.getByLabelText(/^password$/i), credentials.password)
 
     await user.click(screen.getByRole('button', { name: /log in/i }))
 
@@ -111,7 +112,7 @@ describe('Login form requests', () => {
     // The button is usable again and a retry sends a fresh request that succeeds.
     await user.click(screen.getByRole('button', { name: /log in/i }))
 
-    expect(await screen.findByRole('heading', { name: /dashboard/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /find something happening/i })).toBeInTheDocument()
     expect(loginRequests()).toHaveLength(2)
   })
 
@@ -130,7 +131,7 @@ describe('Login form requests', () => {
 
     async function fillValidCredentials(user: ReturnType<typeof userEvent.setup>) {
       await user.type(screen.getByLabelText(/email/i), credentials.email)
-      await user.type(screen.getByLabelText(/password/i), credentials.password)
+      await user.type(screen.getByLabelText(/^password$/i), credentials.password)
     }
 
     it.each([
@@ -142,7 +143,7 @@ describe('Login form requests', () => {
       {
         case: 'pressing Enter three times in the password field',
         submit: (user: ReturnType<typeof userEvent.setup>) =>
-          user.type(screen.getByLabelText(/password/i), '{Enter}{Enter}{Enter}'),
+          user.type(screen.getByLabelText(/^password$/i), '{Enter}{Enter}{Enter}'),
       },
     ])('sends only one POST for $case', async ({ submit }) => {
       const user = userEvent.setup()
@@ -159,7 +160,7 @@ describe('Login form requests', () => {
       expect(screen.getByRole('button', { name: /logging in/i })).toHaveAttribute('aria-busy', 'true')
 
       releaseResponse()
-      await screen.findByRole('heading', { name: /dashboard/i })
+      await screen.findByRole('heading', { name: /find something happening/i })
     })
   })
 })

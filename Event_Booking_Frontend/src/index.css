@@ -1,27 +1,227 @@
 @import "tailwindcss";
 
-/* Ticket indigo palette. Every text, border and focus pair meets WCAG AA. */
+/*
+ * incubyteEvents design tokens, from the Claude Design reference (Tokens artboard).
+ * Components use these names only; no hard-coded hex values in components.
+ */
 @theme {
-  --color-canvas: var(--color-slate-50);
-  --color-surface: var(--color-white);
-  --color-ink: var(--color-slate-900);
-  --color-ink-muted: var(--color-slate-600);
-  --color-field-border: var(--color-slate-500);
-  /* Decorative dividers only; never the sole boundary of a control. */
-  --color-line: var(--color-slate-200);
-  --color-line-strong: var(--color-slate-300);
-  --color-primary: var(--color-indigo-600);
-  --color-primary-hover: var(--color-indigo-700);
-  --color-on-primary: var(--color-white);
-  --color-link: var(--color-indigo-700);
-  --color-focus: var(--color-indigo-600);
-  --color-danger: var(--color-red-700);
-  --color-danger-surface: var(--color-red-50);
-  --color-brand-panel: var(--color-indigo-900);
-  --color-on-brand-panel: var(--color-white);
-  --color-on-brand-panel-muted: var(--color-indigo-200);
+  --font-sans: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+
+  /* Brand: actions, selected states. White on brand is 5.1:1. */
+  --color-brand: #007f86;
+  --color-brand-hover: #006970;
+  --color-brand-strong: #005a5f;
+  --color-brand-subtle: #e6f2f3;
+  --color-brand-ring: #cce5e7;
+  --color-brand-pending: #5fa7ab;
+  /* Highlight; dark text only. */
+  --color-accent: #d6fc76;
+
+  --color-ink: #171717;
+  --color-ink-strong: #404040;
+  --color-ink-secondary: #525252;
+  --color-ink-muted: #737373; /* 4.7:1 on white */
+
+  --color-surface: #ffffff;
+  --color-surface-2: #f7f8f8;
+  --color-line: #e5e7eb;
+  --color-line-hover: #a3b3b3;
+  --color-divider: #eeeeee;
+  --color-field-strong: #d4d9d9;
+
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
+  --color-success-border: #bbf7d0;
+  --color-error: #dc2626;
+  --color-error-text: #b91c1c;
+  --color-error-strong: #991b1b;
+  --color-error-bg: #fef2f2;
+  --color-error-border: #fecaca;
+  --color-warning: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+
+  --color-media: #e8eeee;
+  --color-media-ink: #5b6b6b;
+  --color-skeleton: #eef1f1;
+  --color-disabled-bg: #f1f3f3;
+  --color-disabled-ink: #5c6666;
+  --color-scrim: rgb(23 23 23 / 0.45);
+
+  --shadow-panel: 0 1px 3px rgb(17 24 39 / 0.06);
+  --shadow-card-hover: 0 6px 18px rgb(17 24 39 / 0.08);
+  --shadow-dialog: 0 12px 32px rgb(17 24 39 / 0.14);
+  --shadow-toast: 0 6px 18px rgb(17 24 39 / 0.16);
+  --shadow-sticky: 0 -4px 12px rgb(17 24 39 / 0.05);
 }
 
-body {
-  @apply bg-canvas text-ink antialiased;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-surface font-sans text-ink antialiased;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  a {
+    color: var(--color-brand);
+  }
+
+  a:hover {
+    color: var(--color-brand-hover);
+  }
+}
+
+@layer components {
+  /* Layout: max width 1280px, 16px padding on phones, 40px on desktop. */
+  .page-container {
+    @apply mx-auto w-full max-w-[1280px] px-4 sm:px-10;
+  }
+
+  /* Buttons: 40px tall, 8px radius; primary CTA 46px. */
+  .btn {
+    @apply inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold no-underline transition-colors duration-200 select-none;
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed;
+  }
+  .btn-lg {
+    @apply h-[46px] text-base;
+  }
+  .btn-sm {
+    @apply h-9 px-3 text-[13px];
+  }
+  .btn-primary {
+    @apply bg-brand text-white hover:bg-brand-hover hover:text-white;
+  }
+  .btn-primary[aria-busy="true"] {
+    @apply cursor-progress bg-brand-pending hover:bg-brand-pending;
+  }
+  .btn-secondary {
+    @apply border border-line bg-surface text-ink hover:bg-surface-2 hover:text-ink;
+  }
+  .btn-danger-outline {
+    @apply border border-line bg-surface text-error-text hover:bg-error-bg hover:text-error-text;
+  }
+  /* Unavailable actions: clearly not clickable. */
+  .btn-unavailable,
+  .btn-unavailable:hover {
+    @apply cursor-not-allowed bg-disabled-bg text-disabled-ink;
+  }
+  .btn-icon {
+    @apply inline-flex size-10 items-center justify-center rounded-lg border border-line bg-surface text-lg text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:border-divider disabled:bg-surface-2 disabled:text-ink-muted;
+  }
+
+  /* Inputs: 40px, 8px radius, brand focus ring; error border. */
+  .field-label {
+    @apply block text-[13px] font-semibold text-ink;
+  }
+  .input {
+    @apply block h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-muted;
+  }
+  .input:focus-visible {
+    @apply border-brand outline-none;
+    box-shadow: 0 0 0 3px var(--color-brand-ring);
+  }
+  .input[aria-invalid="true"] {
+    @apply border-[1.5px] border-error;
+  }
+  .input:disabled {
+    @apply border-divider bg-surface-2 text-ink-muted;
+  }
+  .field-error {
+    @apply text-[13px] text-error-text;
+  }
+  .field-hint {
+    @apply text-[13px] text-ink-secondary;
+  }
+
+
+  /* Cards: 12px radius, 1px border, no shadow at rest. */
+  .card {
+    @apply rounded-xl border border-line bg-surface;
+  }
+
+  /* Status badges: 6px radius, 12px semibold. */
+  .badge {
+    @apply inline-flex items-center rounded-md border px-2 py-px text-xs font-semibold whitespace-nowrap;
+  }
+  .badge-confirmed {
+    @apply border-success-border bg-success-bg text-success;
+  }
+  .badge-neutral {
+    @apply border-line bg-surface text-ink-secondary;
+  }
+  .badge-sold-out {
+    @apply border-ink bg-ink text-white;
+  }
+  .badge-free {
+    @apply rounded border-accent bg-accent font-bold text-ink;
+  }
+
+  .sr-only-focusable:not(:focus) {
+    @apply sr-only;
+  }
+}
+
+/* Card hover: lift 2px and zoom media 1.04, off when motion is reduced. */
+@media (prefers-reduced-motion: no-preference) {
+  .event-card {
+    transition:
+      box-shadow 220ms ease,
+      transform 220ms ease;
+  }
+  .event-card:hover {
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-2px);
+  }
+  .event-card .event-media > * {
+    transition: transform 220ms ease;
+  }
+  .event-card:hover .event-media > * {
+    transform: scale(1.04);
+  }
+}
+
+/* Normalize PrimeReact controls to match the app's 40px input/button scale and fix Select layout. */
+.p-inputtext {
+  height: 2.5rem;
+  font-size: 0.875rem;
+}
+
+.p-button.p-button-sm {
+  height: 2.5rem;
+  font-size: 0.875rem;
+  padding-inline: 1rem;
+}
+
+.p-select {
+  height: 2.5rem;
+  align-items: center;
+}
+
+.p-select-trigger {
+  align-items: center;
+  height: 100%;
+}
+
+.p-select-label {
+  font-size: 0.875rem;
+  padding-block: 0;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.p-select-popup {
+  min-width: var(--px-positioner-anchor-width, max-content);
+  width: max-content;
 }

@@ -38,7 +38,7 @@ describe('Signup form requests', () => {
 
     await user.type(screen.getByLabelText(/name/i), details.name)
     await user.type(screen.getByLabelText(/email/i), details.email)
-    await user.type(screen.getByLabelText(/password/i), details.password)
+    await user.type(screen.getByLabelText(/^password$/i), details.password)
     await user.click(screen.getByRole('button', { name: /create account/i }))
 
     await waitFor(() => expect(registerRequests()).toHaveLength(1))
@@ -68,14 +68,15 @@ describe('Signup form requests', () => {
 
     if (input.name) await user.type(screen.getByLabelText(/name/i), input.name)
     if (input.email) await user.type(screen.getByLabelText(/email/i), input.email)
-    if (input.password) await user.type(screen.getByLabelText(/password/i), input.password)
+    if (input.password) await user.type(screen.getByLabelText(/^password$/i), input.password)
     await user.click(screen.getByRole('button', { name: /create account/i }))
 
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(registerRequests()).toHaveLength(0)
 
     for (const field of ['name', 'email', 'password']) {
-      const fieldInput = screen.getByLabelText(new RegExp(field, 'i'))
+      // Exact labels: the show-password button is also named after the password.
+      const fieldInput = screen.getByLabelText(new RegExp(`^(full )?${field}$`, 'i'))
       if (invalid.includes(field)) {
         // The error is tied to its field so screen readers announce it.
         expect(fieldInput).toHaveAttribute('aria-invalid', 'true')
@@ -104,7 +105,7 @@ describe('Signup form requests', () => {
     openSignupPage()
     await user.type(screen.getByLabelText(/name/i), details.name)
     await user.type(screen.getByLabelText(/email/i), details.email)
-    await user.type(screen.getByLabelText(/password/i), details.password)
+    await user.type(screen.getByLabelText(/^password$/i), details.password)
 
     await user.click(screen.getByRole('button', { name: /create account/i }))
 
@@ -144,14 +145,14 @@ describe('Signup form requests', () => {
       {
         case: 'pressing Enter three times in the password field',
         submit: (user: ReturnType<typeof userEvent.setup>) =>
-          user.type(screen.getByLabelText(/password/i), '{Enter}{Enter}{Enter}'),
+          user.type(screen.getByLabelText(/^password$/i), '{Enter}{Enter}{Enter}'),
       },
     ])('sends only one POST for $case', async ({ submit }) => {
       const user = userEvent.setup()
       openSignupPage()
       await user.type(screen.getByLabelText(/name/i), details.name)
       await user.type(screen.getByLabelText(/email/i), details.email)
-      await user.type(screen.getByLabelText(/password/i), details.password)
+      await user.type(screen.getByLabelText(/^password$/i), details.password)
 
       await submit(user)
 

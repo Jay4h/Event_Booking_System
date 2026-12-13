@@ -15,7 +15,7 @@ export function AdminGuard() {
     return <RedirectToLogin />
   }
   if (session?.user.role !== 'admin') {
-    return <Navigate to={ROUTES.dashboard} replace />
+    return <Navigate to={ROUTES.home} replace />
   }
   return <Outlet />
 }

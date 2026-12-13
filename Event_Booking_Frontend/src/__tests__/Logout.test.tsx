@@ -1,69 +1,111 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import App from '../App'
-import { installFakeEventsApi, type ApiEvent } from '../test/fakeEventsApi'
-import { fakeJwt } from '../test/fakeJwt'
+import { findEventsPage, openAccountMenu, rockNight, SESSION_STORAGE_KEY, signInAs, visit, wait, findToast } from '../test/app'
+import { installFakeEventsApi } from '../test/fakeEventsApi'
 
-const SESSION_STORAGE_KEY = 'eventBooking.session'
-
-const rockNight: ApiEvent = {
-  id: 'evt-rock',
-  code: 'ROCK-2030-01',
-  name: 'Rock Night',
-  venue: 'City Arena',
-  category: 'Concert',
-  startsAt: '2030-06-15T19:30:00.000Z',
-  price: 499,
-  seatsAvailable: 200,
-}
-
-function signInAs(role: 'user' | 'admin' = 'user'): string {
-  const token = fakeJwt(60 * 60, role)
-  const user = { id: '64b7f0c2a1b2c3d4e5f60718', name: role === 'admin' ? 'Ada Admin' : 'Asha Patel', email: `${role}@example.com`, role }
-  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token, user }))
-  return token
-}
-
-function visit(path: string) {
-  window.history.pushState(null, '', path)
-  return render(<App />)
-}
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 async function expectOnLoginPage() {
   expect(await screen.findByRole('heading', { name: /log in/i })).toBeInTheDocument()
   expect(window.location.pathname).toBe('/login')
 }
 
-afterEach(() => {
-  vi.unstubAllGlobals()
+async function logOutFromMenu(user: ReturnType<typeof userEvent.setup>) {
+  const menu = await openAccountMenu(user)
+  await user.click(within(menu).getByRole('menuitem', { name: /log out/i }))
+}
+
+describe('Account menu', () => {
+  it('shows who is signed in and offers Log out', async () => {
+    installFakeEventsApi([rockNight])
+    signInAs()
+    const user = userEvent.setup()
+    visit('/events')
+    await findEventsPage()
+
+    const trigger = screen.getByRole('button', { name: /account menu/i })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).toHaveTextContent('AP') // initials of Asha Patel
+
+    const menu = await openAccountMenu(user)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(menu).toHaveTextContent(/asha patel/i)
+    expect(menu).toHaveTextContent(/user@example.com/i)
+    expect(within(menu).getByRole('menuitem', { name: /log out/i })).toBeInTheDocument()
+  })
+
+  it('closes with Escape and returns focus to the trigger', async () => {
+    installFakeEventsApi([rockNight])
+    signInAs()
+    const user = userEvent.setup()
+    visit('/events')
+    await findEventsPage()
+
+    await openAccountMenu(user)
+    await user.keyboard('{Escape}')
+
+    // The popup leaves after its short exit transition.
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: /account menu/i })).toHaveFocus())
+  })
+
+  it('logs out from the keyboard: Enter opens the menu, ArrowDown and Enter choose Log out', async () => {
+    const api = installFakeEventsApi([rockNight])
+    signInAs()
+    const user = userEvent.setup()
+    visit('/events')
+    await findEventsPage()
+
+    screen.getByRole('button', { name: /account menu/i }).focus()
+    await user.keyboard('{Enter}')
+    // Keys go to the menu only once PrimeReact has moved focus into it after opening.
+    const menu = await screen.findByRole('menu')
+    await waitFor(() => expect(menu).toHaveFocus())
+    await user.keyboard('{ArrowDown}{Enter}')
+
+    await waitFor(() => expect(api.requests('POST', '/api/auth/logout')).toHaveLength(1))
+    await expectOnLoginPage()
+  })
+
+  it('is not shown to a signed-out visitor', async () => {
+    installFakeEventsApi([rockNight])
+
+    visit('/login')
+
+    await expectOnLoginPage()
+    expect(screen.queryByRole('button', { name: /account menu/i })).not.toBeInTheDocument()
+  })
 })
 
 describe('Logging out', () => {
   it.each([
-    { page: 'the dashboard', path: '/dashboard', role: 'user' as const, heading: /dashboard/i },
+    { page: 'the search page', path: '/events', role: 'user' as const, heading: /^search events$/i },
     { page: 'my bookings', path: '/bookings', role: 'user' as const, heading: /my bookings/i },
     { page: 'manage events', path: '/admin/events', role: 'admin' as const, heading: /manage events/i },
-  ])('is available from $page and returns the user to login', async ({ path, role, heading }) => {
+  ])('works from $page and returns the user to login with a notice', async ({ path, role, heading }) => {
     installFakeEventsApi([rockNight])
     signInAs(role)
     const user = userEvent.setup()
     visit(path)
-    await screen.findByRole('heading', { name: heading })
+    await screen.findByRole('heading', { level: 1, name: heading })
 
-    await user.click(screen.getByRole('button', { name: /log out/i }))
+    await logOutFromMenu(user)
 
     await expectOnLoginPage()
-    expect(screen.getByRole('status')).toHaveTextContent(/logged out/i)
+    expect(await findToast()).toHaveTextContent(/logged out/i)
   })
 
   it('forgets the stored session', async () => {
     installFakeEventsApi([rockNight])
     signInAs()
     const user = userEvent.setup()
-    visit('/dashboard')
+    visit('/events')
+    await findEventsPage()
 
-    await user.click(await screen.findByRole('button', { name: /log out/i }))
+    await logOutFromMenu(user)
 
     await expectOnLoginPage()
     expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull()
@@ -73,9 +115,10 @@ describe('Logging out', () => {
     const api = installFakeEventsApi([rockNight])
     const token = signInAs()
     const user = userEvent.setup()
-    visit('/dashboard')
+    visit('/events')
+    await findEventsPage()
 
-    await user.click(await screen.findByRole('button', { name: /log out/i }))
+    await logOutFromMenu(user)
 
     await expectOnLoginPage()
     const logouts = api.requests('POST', '/api/auth/logout')
@@ -87,11 +130,13 @@ describe('Logging out', () => {
     const api = installFakeEventsApi([rockNight])
     signInAs()
     const user = userEvent.setup()
-    visit('/dashboard')
+    visit('/events')
+    await findEventsPage()
     const held = api.holdNext('POST', '/api/auth/logout')
 
-    await user.dblClick(await screen.findByRole('button', { name: /log out/i }))
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    const menu = await openAccountMenu(user)
+    await user.dblClick(within(menu).getByRole('menuitem', { name: /log out/i }))
+    await wait()
     expect(api.requests('POST', '/api/auth/logout')).toHaveLength(1)
 
     held.release()
@@ -100,17 +145,21 @@ describe('Logging out', () => {
   })
 
   it.each([
-    { case: 'the server returns an error', fail: (api: ReturnType<typeof installFakeEventsApi>) => api.respondOnce('POST', 500, { error: 'Internal server error' }, '/api/auth/logout') },
+    {
+      case: 'the server returns an error',
+      fail: (api: ReturnType<typeof installFakeEventsApi>) => api.respondOnce('POST', 500, { error: 'Internal server error' }, '/api/auth/logout'),
+    },
     { case: 'the network is down', fail: (api: ReturnType<typeof installFakeEventsApi>) => api.fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch')) },
   ])('still logs out in the browser when $case', async ({ fail }) => {
     const api = installFakeEventsApi([rockNight])
     signInAs()
     const user = userEvent.setup()
-    visit('/dashboard')
-    const logOutButton = await screen.findByRole('button', { name: /log out/i })
+    visit('/events')
+    await findEventsPage()
+    const menu = await openAccountMenu(user)
     fail(api)
 
-    await user.click(logOutButton)
+    await user.click(within(menu).getByRole('menuitem', { name: /log out/i }))
 
     await expectOnLoginPage()
     expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull()
@@ -120,8 +169,9 @@ describe('Logging out', () => {
     installFakeEventsApi([rockNight])
     signInAs()
     const user = userEvent.setup()
-    const { unmount } = visit('/dashboard')
-    await user.click(await screen.findByRole('button', { name: /log out/i }))
+    const { unmount } = visit('/events')
+    await findEventsPage()
+    await logOutFromMenu(user)
     await expectOnLoginPage()
     unmount()
 
@@ -135,22 +185,20 @@ describe('Logging out', () => {
     signInAs()
     const user = userEvent.setup()
     visit('/bookings')
-    await screen.findByRole('heading', { name: /my bookings/i })
+    await screen.findByRole('heading', { level: 1, name: /my bookings/i })
 
-    await user.click(screen.getByRole('button', { name: /log out/i }))
+    await logOutFromMenu(user)
 
     await expectOnLoginPage()
-    // Logging out is deliberate, so there is no remembered "from" page and no stale redirect.
     expect(window.history.state?.usr?.from).toBeUndefined()
   })
 
   it('logs this tab out when another tab logs out', async () => {
     installFakeEventsApi([rockNight])
     signInAs()
-    visit('/dashboard')
-    await screen.findByRole('heading', { name: /dashboard/i })
+    visit('/events')
+    await findEventsPage()
 
-    // Another tab clears the session; the browser fires a storage event in this tab.
     act(() => {
       localStorage.removeItem(SESSION_STORAGE_KEY)
       window.dispatchEvent(new StorageEvent('storage', { key: SESSION_STORAGE_KEY }))
@@ -158,36 +206,29 @@ describe('Logging out', () => {
 
     await expectOnLoginPage()
   })
-
-  it('is not shown to a signed-out visitor', async () => {
-    installFakeEventsApi([rockNight])
-
-    visit('/login')
-
-    await expectOnLoginPage()
-    expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument()
-  })
 })
 
-describe('Shared header on signed-in pages', () => {
-  it('shows the signed-in user and links to their pages', async () => {
-    installFakeEventsApi([rockNight])
+describe('Header navigation', () => {
+  it('links the signed-in pages, marking the current one', async () => {
+    installFakeEventsApi([rockNight], [])
     signInAs()
     visit('/bookings')
+    await screen.findByRole('heading', { level: 1, name: /my bookings/i })
 
-    const banner = await screen.findByRole('banner')
-    expect(banner).toHaveTextContent(/asha patel/i)
-    expect(screen.getByRole('link', { name: /^dashboard$/i })).toHaveAttribute('href', '/dashboard')
-    expect(screen.getByRole('link', { name: /my bookings/i })).toHaveAttribute('href', '/bookings')
-    expect(screen.queryByRole('link', { name: /manage events/i })).not.toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: /main/i })
+    expect(within(nav).getByRole('link', { name: /^search events$/i })).toHaveAttribute('href', '/events')
+    expect(within(nav).getByRole('link', { name: /my bookings/i })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).queryByRole('link', { name: /manage events/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /incubyteevents home/i })).toHaveAttribute('href', '/')
   })
 
-  it('adds a manage-events link for admins', async () => {
+  it('adds Manage events for admins', async () => {
     installFakeEventsApi([rockNight])
     signInAs('admin')
-    visit('/dashboard')
+    visit('/events')
+    await findEventsPage()
 
-    await screen.findByRole('banner')
-    expect(screen.getByRole('link', { name: /manage events/i })).toHaveAttribute('href', '/admin/events')
+    const nav = screen.getByRole('navigation', { name: /main/i })
+    expect(within(nav).getByRole('link', { name: /manage events/i })).toHaveAttribute('href', '/admin/events')
   })
 })

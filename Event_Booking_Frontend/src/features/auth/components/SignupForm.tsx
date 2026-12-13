@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { FormAlert } from '../../../components/ui/FormAlert'
-import { TextField } from '../../../components/ui/TextField'
+import { PasswordField, TextField } from '../../../components/ui/TextField'
 import { useSingleFlight } from '../../../hooks/useSingleFlight'
 import { getErrorMessage } from '../../../lib/apiClient'
 import { register, type SignupDetails } from '../authApi'
@@ -61,11 +61,11 @@ export function SignupForm({ onSuccess }: SignupFormProps) {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-5">
+    <form noValidate onSubmit={handleSubmit} aria-busy={isPending} className="flex flex-col gap-4">
       <FormAlert message={formError} />
       <TextField
         ref={inputRefs.name}
-        label="Name"
+        label="Full name"
         type="text"
         name="name"
         autoComplete="name"
@@ -83,10 +83,9 @@ export function SignupForm({ onSuccess }: SignupFormProps) {
         error={errors.email}
         onChange={(event) => updateField('email', event.target.value)}
       />
-      <TextField
+      <PasswordField
         ref={inputRefs.password}
         label="Password"
-        type="password"
         name="password"
         autoComplete="new-password"
         minLength={MIN_PASSWORD_LENGTH}
@@ -94,11 +93,7 @@ export function SignupForm({ onSuccess }: SignupFormProps) {
         error={errors.password}
         onChange={(event) => updateField('password', event.target.value)}
       />
-      <button
-        type="submit"
-        aria-busy={isPending}
-        className="h-11 w-full rounded-md bg-primary px-4 font-medium text-on-primary hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-busy:cursor-progress"
-      >
+      <button type="submit" aria-busy={isPending} className="btn btn-primary mt-1 w-full">
         {isPending ? 'Creating account…' : 'Create account'}
       </button>
     </form>

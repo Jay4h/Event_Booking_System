@@ -57,7 +57,7 @@ describe("PUT /api/events/:id", () => {
     const res = await putAsAdmin(eventId, updatedDetails);
 
     expect(res.status).toBe(200);
-    expect(res.body.event).toEqual({ id: eventId, ...updatedDetails });
+    expect(res.body.event).toEqual({ id: eventId, ...updatedDetails, image: null });
 
     const stored = await findEvent(eventId);
     expect(stored).toMatchObject({ name: "Rock Night: Encore", venue: "Riverside Stadium", price: 650, seatsAvailable: 350 });
@@ -126,5 +126,25 @@ describe("PUT /api/events/:id", () => {
 
     expect(res.status).toBe(401);
     await expectOriginalUnchanged();
+  });
+
+  it("lets an admin add, change, and clear the event image", async () => {
+    const adminToken = await loginAs(app, "admin");
+    const imageUrl = "https://example.com/concert.jpg";
+    const addRes = await request(app)
+      .put(`/api/events/${eventId}`)
+      .set(bearer(adminToken))
+      .send({ ...updatedDetails, image: imageUrl });
+    expect(addRes.status).toBe(200);
+    expect(addRes.body.event.image).toBe(imageUrl);
+    expect((await findEvent(eventId))?.image).toBe(imageUrl);
+
+    const clearRes = await request(app)
+      .put(`/api/events/${eventId}`)
+      .set(bearer(adminToken))
+      .send({ ...updatedDetails, image: null });
+    expect(clearRes.status).toBe(200);
+    expect(clearRes.body.event.image).toBeNull();
+    expect((await findEvent(eventId))?.image).toBeNull();
   });
 });

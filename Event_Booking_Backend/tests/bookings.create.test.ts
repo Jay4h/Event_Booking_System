@@ -70,6 +70,7 @@ describe("POST /api/events/:id/book", () => {
         venue: "City Arena",
         category: "Concert",
         startsAt: "2030-06-15T19:30:00.000Z",
+        image: null,
       },
     });
     expect(res.body.seatsAvailable).toBe(198);

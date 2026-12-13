@@ -16,7 +16,7 @@ export function SignupPage() {
   const navigate = useNavigate()
 
   if (isAuthenticated()) {
-    return <Navigate to={ROUTES.dashboard} replace />
+    return <Navigate to={ROUTES.home} replace />
   }
 
   function handleSuccess(user: AuthUser) {
@@ -26,14 +26,19 @@ export function SignupPage() {
   }
 
   return (
-    <AuthLayout title="Create your account" subtitle="Sign up to start booking events.">
+    <AuthLayout
+      title="Create your account"
+      subtitle="It takes less than a minute."
+      footer={
+        <>
+          Already have an account?{' '}
+          <Link to={ROUTES.login} className="font-semibold">
+            Log in
+          </Link>
+        </>
+      }
+    >
       <SignupForm onSuccess={handleSuccess} />
-      <p className="mt-6 text-center text-sm text-ink-muted">
-        Already have an account?{' '}
-        <Link to={ROUTES.login} className="font-medium text-link underline underline-offset-2">
-          Log in
-        </Link>
-      </p>
     </AuthLayout>
   )
 }
