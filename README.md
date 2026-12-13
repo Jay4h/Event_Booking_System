@@ -19,7 +19,9 @@ Copy-Item .env.example .env
 cd ..
 ```
 
-Then edit the `.env` files with your real values. They are git-ignored.
+Then edit the `.env` files with your real values. They are git-ignored. The backend
+allows requests from `http://localhost:5173` by default; set `FRONTEND_ORIGIN` to
+your frontend's exact origin when running it elsewhere.
 
 ## Backend
 

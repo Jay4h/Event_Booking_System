@@ -1,20 +1,21 @@
 import "dotenv/config";
 import mongoose from "mongoose";
 import { createApp } from "./app.js";
-
-const PORT = Number(process.env.PORT) || 5000;
-const MONGODB_URI = process.env.MONGODB_URI;
+import { env } from "./config/env.js";
 
 async function start() {
-  if (MONGODB_URI) {
-    await mongoose.connect(MONGODB_URI);
+  // Fail fast at startup rather than on the first login.
+  void env.jwtSecret;
+
+  if (env.mongoUri) {
+    await mongoose.connect(env.mongoUri);
     console.log("Connected to MongoDB");
   } else {
     console.warn("MONGODB_URI is not set; starting without a database connection");
   }
 
-  createApp().listen(PORT, () => {
-    console.log(`Server listening on http://localhost:${PORT}`);
+  createApp().listen(env.port, () => {
+    console.log(`Server listening on http://localhost:${env.port}`);
   });
 }
 

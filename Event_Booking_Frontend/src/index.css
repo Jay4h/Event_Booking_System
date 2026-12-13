@@ -1,1 +1,24 @@
 @import "tailwindcss";
+
+/* Ticket indigo palette. Every text, border and focus pair meets WCAG AA. */
+@theme {
+  --color-canvas: var(--color-slate-50);
+  --color-surface: var(--color-white);
+  --color-ink: var(--color-slate-900);
+  --color-ink-muted: var(--color-slate-600);
+  --color-field-border: var(--color-slate-500);
+  --color-primary: var(--color-indigo-600);
+  --color-primary-hover: var(--color-indigo-700);
+  --color-on-primary: var(--color-white);
+  --color-link: var(--color-indigo-700);
+  --color-focus: var(--color-indigo-600);
+  --color-danger: var(--color-red-700);
+  --color-danger-surface: var(--color-red-50);
+  --color-brand-panel: var(--color-indigo-900);
+  --color-on-brand-panel: var(--color-white);
+  --color-on-brand-panel-muted: var(--color-indigo-200);
+}
+
+body {
+  @apply bg-canvas text-ink antialiased;
+}
