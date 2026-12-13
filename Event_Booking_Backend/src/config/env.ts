@@ -26,7 +26,7 @@ export const env = {
     const raw = process.env.FRONTEND_ORIGIN || DEFAULT_FRONTEND_ORIGIN;
     return raw
       .split(",")
-      .map((origin) => origin.trim().replace(/\/+$/, ""))
+      .map((origin) => origin.trim().replace(/^["']|["']$/g, "").replace(/\/+$/, ""))
       .filter(Boolean);
   },
   get mongoUri(): string | undefined {
