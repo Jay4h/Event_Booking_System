@@ -1984,9 +1984,68 @@ Co-authored-by: AI Tool Name <AI@users.noreply.github.com>"
 
  commit message should be like this
 
-<details><summary>Steps (2)</summary>
+<details><summary>Steps (7)</summary>
 
 - `ToolSearch`: select:mcp__ccd_session_mgmt__export_transcript
+- `export_transcript`
+- `Bash`: Unpack the export in the scratchpad
+- `Bash`: Inspect transcript record structure
+- `Write`
+- `Bash`: Generate redacted chat history Markdown
+- `Bash`: List the first line of each user message
+
+</details>
+
+## Claude
+
+All 15 are your own messages. The opening note says "Your messages", which reads oddly to someone browsing the repo, so I'll reword it for that reader. Next, the README.
+
+<details><summary>Steps (3)</summary>
+
+- `Bash`: Reword header; find README files
+- `Read`
+- `Bash`: Rewrite the My AI Usage section in README
+
+</details>
+
+## Claude
+
+The README now has the three subsections: Tools I used, How I used them, and Reflection. Next, the commit in your format, with only the README and the new `prompts/` folder staged.
+
+<details><summary>Steps (1)</summary>
+
+- `Bash`: Commit README and chat history
+
+</details>
+
+## Claude
+
+Both are committed on `main` as `48cf757`, following your template, but not pushed yet.
+
+**`prompts/chat-history.md`** (new `prompts/` folder): the conversation from this session as readable Markdown.
+- **What's in it:** your 15 messages and my replies, in order. Each batch of tool steps is folded into a collapsible "Steps" list.
+- **Left out:** my thinking, raw tool output, screenshots and session metadata. Your answers to the multiple-choice questions I asked (licence, backend, layout) are also missing, because they were recorded as tool results; I can add them if you want.
+- **Redacted:** the test account's password and email, your email, your Windows username in file paths, and any tokens or license keys. A scan of the final file found none left.
+- **The full raw export** (9 MB zip) is at `<home>\Downloads\session-export-1797177167256.zip`. Don't commit that one, because it isn't redacted.
+
+**`README.md`:** I rewrote **My AI Usage** with your three required parts.
+- **Tools I used:** Claude Code (Claude Opus 5.5) in the desktop app, its subagents, and the built-in browser. It also links the chat history file.
+- **How I used them:** setup, test-first feature work, the PrimeReact migration, the landing and search pages with pagination, the code review and fixes, the Render fix, and commits.
+- **Reflection:** written in your voice. Please read it and change anything that doesn't match how you actually felt.
+- **Setup notes:** I also updated the stack list (PrimeReact 11, React Query) and added a note about the `VITE_PRIMEUI_LICENSE` key.
+
+**Commit message:** I followed your template exactly, with the `Co-authored-by: Claude Code <AI@users.noreply.github.com>` line.
+- **Missing blank line:** the template has no blank line after the first line, so git treats the whole first paragraph as the title. That's why `git log --oneline` shows it as one long line.
+- **"Which I then reviewed":** the body says you reviewed the AI Usage text. Check it before pushing so that statement is true.
+
+Should I push `main` now, or wait until you've reviewed it?
+
+## User
+
+add chat history of this chat in the prompts folder too .
+
+<details><summary>Steps (1)</summary>
+
 - `export_transcript`
 
 </details>
