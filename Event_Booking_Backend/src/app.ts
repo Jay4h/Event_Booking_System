@@ -2,6 +2,7 @@ import express from "express";
 import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { authRouter } from "./routes/auth.routes.js";
+import { bookingRouter } from "./routes/booking.routes.js";
 import { eventRouter } from "./routes/event.routes.js";
 
 export function createApp() {
@@ -32,6 +33,7 @@ export function createApp() {
 
   app.use("/api/auth", authRouter);
   app.use("/api/events", eventRouter);
+  app.use("/api/bookings", bookingRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

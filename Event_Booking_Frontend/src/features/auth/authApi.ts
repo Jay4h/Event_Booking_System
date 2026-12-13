@@ -1,4 +1,4 @@
-import { ApiError, postJson } from '../../lib/apiClient'
+import { ApiError, apiRequest, postJson } from '../../lib/apiClient'
 import { isAuthUser, isSession } from './sessionStorage'
 import type { AuthUser, Session } from './types'
 
@@ -38,4 +38,9 @@ export async function register(details: SignupDetails): Promise<AuthUser> {
     throw new ApiError(502, UNEXPECTED_RESPONSE)
   }
   return user
+}
+
+/** POST /api/auth/logout: revokes this token on the server so it can't be reused. */
+export async function logout(token: string): Promise<void> {
+  await apiRequest('POST', '/api/auth/logout', { token })
 }

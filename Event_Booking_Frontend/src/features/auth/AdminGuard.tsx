@@ -1,5 +1,6 @@
-import { Navigate, Outlet, useLocation } from 'react-router'
+import { Navigate, Outlet } from 'react-router'
 import { ROUTES } from '../../routes/paths'
+import { RedirectToLogin } from './RedirectToLogin'
 import { useAuth } from './useAuth'
 
 /**
@@ -9,10 +10,9 @@ import { useAuth } from './useAuth'
  */
 export function AdminGuard() {
   const { isAuthenticated, session } = useAuth()
-  const location = useLocation()
 
   if (!isAuthenticated()) {
-    return <Navigate to={ROUTES.login} replace state={{ from: location }} />
+    return <RedirectToLogin />
   }
   if (session?.user.role !== 'admin') {
     return <Navigate to={ROUTES.dashboard} replace />

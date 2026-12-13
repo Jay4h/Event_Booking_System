@@ -3,5 +3,6 @@ export const ROUTES = {
   login: '/login',
   signup: '/signup',
   dashboard: '/dashboard',
+  bookings: '/bookings',
   manageEvents: '/admin/events',
 } as const

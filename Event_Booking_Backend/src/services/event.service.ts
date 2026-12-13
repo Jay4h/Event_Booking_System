@@ -112,3 +112,18 @@ export async function deleteEvent(id: string): Promise<void> {
     throw HttpError.notFound(EVENT_NOT_FOUND);
   }
 }
+
+/**
+ * Adds seats to an event with an atomic increment, so it combines safely with
+ * simultaneous bookings and other seat additions.
+ * @throws HttpError 404 when the event does not exist.
+ */
+export async function addSeats(id: string, seats: number): Promise<PublicEvent> {
+  const event = isValidObjectId(id)
+    ? await Event.findByIdAndUpdate(id, { $inc: { seatsAvailable: seats } }, { new: true })
+    : null;
+  if (!event) {
+    throw HttpError.notFound(EVENT_NOT_FOUND);
+  }
+  return toPublicEvent(event);
+}

@@ -59,3 +59,8 @@ export async function updateEvent(token: string, id: string, input: EventInput):
 export async function deleteEvent(token: string, id: string): Promise<void> {
   await apiRequest('DELETE', `/api/events/${encodeURIComponent(id)}`, { token })
 }
+
+/** Admin only. POST /api/events/:id/add-seats; returns the updated event. */
+export async function addSeats(token: string, id: string, seats: number): Promise<EventItem> {
+  return readEvent(await apiRequest('POST', `/api/events/${encodeURIComponent(id)}/add-seats`, { token, body: { seats } }))
+}

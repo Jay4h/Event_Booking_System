@@ -75,12 +75,12 @@ describe("auth middleware on GET /api/auth/me", () => {
     },
     {
       case: "a correctly signed token with no subject",
-      header: () => `Bearer ${jwt.sign({ role: "user" }, TEST_JWT_SECRET, { expiresIn: "1h" })}`,
+      header: () => `Bearer ${jwt.sign({ role: "user" }, TEST_JWT_SECRET, { expiresIn: "1h", jwtid: "token-1" })}`,
     },
     {
       case: "a correctly signed token with an unknown role",
       header: () =>
-        `Bearer ${jwt.sign({ role: "superuser" }, TEST_JWT_SECRET, { subject: SOME_USER_ID, expiresIn: "1h" })}`,
+        `Bearer ${jwt.sign({ role: "superuser" }, TEST_JWT_SECRET, { subject: SOME_USER_ID, expiresIn: "1h", jwtid: "token-1" })}`,
     },
   ])("rejects $case with 401", async ({ header }) => {
     await expectRejected({ Authorization: header() });

@@ -171,7 +171,7 @@ describe('Managing events as an admin', () => {
     await user.type(screen.getByLabelText(/category/i), 'Comedy')
     setDateTime(screen.getByLabelText(/starts at/i), '2030-09-05T21:00')
     await user.type(screen.getByLabelText(/price/i), '300')
-    await user.type(screen.getByLabelText(/seats/i), '120')
+    await user.type(screen.getByLabelText(/seats available/i), '120')
   }
 
   it('adds an event with exactly one POST and shows it in the list', async () => {
@@ -213,12 +213,12 @@ describe('Managing events as an admin', () => {
   it('sends no request and flags the fields when the form is invalid', async () => {
     const { api, user } = await openManagePage()
 
-    await user.type(screen.getByLabelText(/seats/i), '1.5')
+    await user.type(screen.getByLabelText(/seats available/i), '1.5')
     await user.click(screen.getByRole('button', { name: /add event/i }))
 
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(api.requests('POST')).toHaveLength(0)
-    for (const label of [/code/i, /^name/i, /venue/i, /category/i, /starts at/i, /price/i, /seats/i]) {
+    for (const label of [/code/i, /^name/i, /venue/i, /category/i, /starts at/i, /price/i, /seats available/i]) {
       expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true')
     }
   })
