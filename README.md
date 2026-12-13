@@ -7,6 +7,26 @@ Incubyte assessment project, a MERN stack app with two folders:
 
 Requires Node.js 20+ (built with Node 24). MongoDB is only needed once features use it. `GET /health` works without it.
 
+## Screenshots
+
+### Landing Page
+![Landing page](docs/screenshots/landing.jpg)
+
+### Search Events
+![Search events](docs/screenshots/search-events.jpg)
+
+### Event Details & Booking
+![Event details](docs/screenshots/event-details.jpg)
+
+### My Bookings
+![My bookings](docs/screenshots/my-bookings.jpg)
+
+### Manage Events (Admin)
+![Manage events](docs/screenshots/manage-events.png)
+
+### Login
+![Login page](docs/screenshots/login.png)
+
 ## Setup (Windows PowerShell)
 
 ```powershell
