@@ -22,6 +22,13 @@ export const env = {
   get frontendOrigin(): string {
     return process.env.FRONTEND_ORIGIN || DEFAULT_FRONTEND_ORIGIN;
   },
+  get allowedOrigins(): string[] {
+    const raw = process.env.FRONTEND_ORIGIN || DEFAULT_FRONTEND_ORIGIN;
+    return raw
+      .split(",")
+      .map((origin) => origin.trim().replace(/\/+$/, ""))
+      .filter(Boolean);
+  },
   get mongoUri(): string | undefined {
     return process.env.MONGODB_URI || undefined;
   },

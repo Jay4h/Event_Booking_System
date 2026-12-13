@@ -10,7 +10,7 @@ export function createApp() {
 
   app.use((req, res, next) => {
     const origin = req.get("Origin");
-    if (origin === env.frontendOrigin) {
+    if (origin && env.allowedOrigins.includes(origin)) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.vary("Origin");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
