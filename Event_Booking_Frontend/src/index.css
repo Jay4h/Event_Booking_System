@@ -7,6 +7,9 @@
   --color-ink: var(--color-slate-900);
   --color-ink-muted: var(--color-slate-600);
   --color-field-border: var(--color-slate-500);
+  /* Decorative dividers only; never the sole boundary of a control. */
+  --color-line: var(--color-slate-200);
+  --color-line-strong: var(--color-slate-300);
   --color-primary: var(--color-indigo-600);
   --color-primary-hover: var(--color-indigo-700);
   --color-on-primary: var(--color-white);

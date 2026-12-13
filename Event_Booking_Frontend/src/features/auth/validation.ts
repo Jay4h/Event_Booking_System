@@ -1,14 +1,11 @@
+import type { FieldErrors } from '../../lib/formErrors'
 import type { LoginCredentials, SignupDetails } from './authApi'
 
 /** Same rules as the backend, so the client never rejects input the server would accept. */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const MIN_PASSWORD_LENGTH = 8
 
-export type FieldErrors<T> = Partial<Record<keyof T, string>>
-
-export function hasErrors<T>(errors: FieldErrors<T>): boolean {
-  return Object.values(errors).some(Boolean)
-}
+export { hasErrors, type FieldErrors } from '../../lib/formErrors'
 
 function emailError(email: string, emptyMessage: string): string | undefined {
   if (email.trim() === '') return emptyMessage

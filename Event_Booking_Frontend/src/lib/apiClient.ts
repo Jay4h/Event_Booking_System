@@ -34,17 +34,28 @@ function errorMessageFrom(body: unknown): string {
   return UNEXPECTED_ERROR
 }
 
+interface RequestOptions {
+  /** Sent as JSON when present. */
+  body?: unknown
+  /** Bearer token for protected endpoints. */
+  token?: string
+}
+
 /**
- * POSTs JSON to the backend and returns the parsed response body.
+ * Calls the backend and returns the parsed JSON body (null for empty responses such as 204).
  * @throws ApiError for network failures (status 0) and non-2xx responses.
  */
-export async function postJson(path: string, body: unknown): Promise<unknown> {
+export async function apiRequest(method: string, path: string, { body, token }: RequestOptions = {}): Promise<unknown> {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, NETWORK_ERROR)
@@ -55,4 +66,9 @@ export async function postJson(path: string, body: unknown): Promise<unknown> {
     throw new ApiError(response.status, errorMessageFrom(data))
   }
   return data
+}
+
+/** POSTs JSON to the backend. See apiRequest. */
+export function postJson(path: string, body: unknown, token?: string): Promise<unknown> {
+  return apiRequest('POST', path, { body, token })
 }

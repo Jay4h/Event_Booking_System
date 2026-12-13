@@ -2,6 +2,7 @@ import express from "express";
 import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { authRouter } from "./routes/auth.routes.js";
+import { eventRouter } from "./routes/event.routes.js";
 
 export function createApp() {
   const app = express();
@@ -11,7 +12,7 @@ export function createApp() {
     if (origin === env.frontendOrigin) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.vary("Origin");
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
       res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     }
 
@@ -30,6 +31,7 @@ export function createApp() {
   });
 
   app.use("/api/auth", authRouter);
+  app.use("/api/events", eventRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

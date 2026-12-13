@@ -3,21 +3,17 @@ import { isValidObjectId } from "mongoose";
 import { HttpError } from "../errors/HttpError.js";
 import { User, type UserDocument } from "../models/User.js";
 import type { PublicUser } from "../types/auth.js";
+import { isDuplicateKeyError } from "../utils/mongoErrors.js";
 import type { LoginInput, RegisterInput } from "../validators/auth.validator.js";
 import { signAccessToken } from "./token.service.js";
 
 const SALT_ROUNDS = 10;
-const MONGO_DUPLICATE_KEY = 11000;
 
 export const AUTH_ERRORS = {
   duplicateEmail: "An account with this email already exists",
   invalidCredentials: "Invalid email or password",
   accountNotFound: "Account no longer exists",
 } as const;
-
-function isDuplicateKeyError(err: unknown): boolean {
-  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === MONGO_DUPLICATE_KEY;
-}
 
 /** Maps a stored user to the fields that are safe to return to clients. */
 export function toPublicUser(user: UserDocument): PublicUser {
